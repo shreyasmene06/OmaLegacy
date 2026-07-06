@@ -1,0 +1,5 @@
+include "%H/.local/share/omarchy/default/xcompose"
+
+# Identification
+<Multi_key> <space> <n> : "Shreyas Mene"
+<Multi_key> <space> <e> : "shreyasmene6@gmail.com"

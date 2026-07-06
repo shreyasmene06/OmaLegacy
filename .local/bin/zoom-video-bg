@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DEVICE="/dev/video10"
+CURRENT="/tmp/chori-current"
+PIDFILE="/tmp/chori-daemon.pid"
+DEFAULT_VIDEO="/home/shreyas/Recordings/2026-05-29 10-48-33.mp4"
+
+# Load module if needed
+if ! lsmod | grep -q v4l2loopback; then
+    sudo modprobe v4l2loopback exclusive_caps=0 card_label="OBS Virtual Camera" video_nr=10
+fi
+
+# Kill any stale ffmpeg that might still hold the device
+pkill -f "ffmpeg.*video10" 2>/dev/null || true
+sleep 0.5
+
+# If arg given, set video and signal running daemon (or start fresh)
+if [ $# -ge 1 ]; then
+    mkdir -p "$(dirname "$CURRENT")"
+    echo "$1" > "$CURRENT"
+    if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+        DAEMON_PID=$(cat "$PIDFILE")
+        pkill -P "$DAEMON_PID" -f "ffmpeg" 2>/dev/null || true
+        echo "Switched to: $1"
+        exit 0
+    fi
+fi
+
+# Start daemon
+echo "$$" > "$PIDFILE"
+trap 'pkill -P $$ ffmpeg 2>/dev/null; rm -f "$PIDFILE"; exit' INT TERM
+
+if [ ! -f "$CURRENT" ]; then
+    echo "$DEFAULT_VIDEO" > "$CURRENT"
+fi
+
+echo "Streaming to /dev/video10 — select 'OBS Virtual Camera' in Zoom"
+echo "Switch video: choris <file>   |   Stop: chorik"
+
+while true; do
+    VIDEO=$(cat "$CURRENT")
+    echo "Playing: $VIDEO"
+    ffmpeg -re -stream_loop -1 -i "$VIDEO" -vf "scale=1920:1080:force_original_aspect_ratio=1,pad=1920:1080:(ow-iw)/2:(oh-ih)/2" -f v4l2 "$DEVICE"
+    sleep 0.5
+done

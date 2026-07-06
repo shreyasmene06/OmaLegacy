@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CURRENT="/tmp/chori-current"
+PIDFILE="/tmp/chori-daemon.pid"
+
+if [ $# -eq 0 ]; then
+    echo "Usage: choris <video-file>"
+    exit 1
+fi
+
+echo "$1" > "$CURRENT"
+
+if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+    DAEMON_PID=$(cat "$PIDFILE")
+    pkill -P "$DAEMON_PID" -f "ffmpeg" 2>/dev/null || true
+    echo "Switched to: $1"
+else
+    echo "Daemon not running. Start it with: chori"
+    exit 1
+fi
